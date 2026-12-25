@@ -20,14 +20,14 @@ start_gost() {
         -L "mixed://0.0.0.0:1111?udp=true&nodelay=true&backlog=4096&readTimeout=0&idleTimeout=600s&tcpKeepAlive=true&keepAlivePeriod=60&readBufferSize=66666&writeBufferSize=66666"
     )
 
-    if [ -n "$UPSTREAM_PROXY" ]; then
-        gost_args+=(-F "$UPSTREAM_PROXY")
-        log "🔗 已启用上游代理: $UPSTREAM_PROXY"
-    else
-        log "ℹ️ 未设置 UPSTREAM_PROXY，直连模式"
-    fi
+    # if [ -n "$UPSTREAM_PROXY" ]; then
+    #    gost_args+=(-F "$UPSTREAM_PROXY")
+    #     log "🔗 已启用上游代理: $UPSTREAM_PROXY"
+    #  else
+    #    log "ℹ️ 未设置 UPSTREAM_PROXY，直连模式"
+    #fi
 
-    gost "${gost_args[@]}" >> "$LOG_FILE" 2>&1 &
+    #gost "${gost_args[@]}" >> "$LOG_FILE" 2>&1 &
 
     local i=0
     while [ $i -lt 10 ]; do
