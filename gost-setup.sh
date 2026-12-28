@@ -27,7 +27,7 @@ start_gost() {
     #    log "ℹ️ 未设置 UPSTREAM_PROXY，直连模式"
     #fi
 
-    #gost "${gost_args[@]}" >> "$LOG_FILE" 2>&1 &
+    gost "${gost_args[@]}" >> "$LOG_FILE" 2>&1 &
 
     local i=0
     while [ $i -lt 10 ]; do
