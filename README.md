@@ -347,7 +347,7 @@ docker exec -it vh-warp vhwarp
 ## ☕ 捐赠支持
 原项目为uxiaohan/vh-warp（已更新不再使用这个方式）
 
-如果这个项目对你有帮助，欢迎请我喝杯咖啡～
+如果这个项目对你有帮助，欢迎请我喝杯咖啡～(uxiaohan）
 
 ![打赏](better.png)
 
