@@ -5,7 +5,7 @@ ENV GOST_VERSION=3.2.6
 
 RUN apt update && apt install -y --no-install-recommends curl ca-certificates && \
     curl -fsSLo /tmp/warp.deb \
-    "https://pkg.cloudflareclient.com/pool/bookworm/main/c/cloudflare-warp/cloudflare-warp_2026.6.880.0_$(dpkg --print-architecture).deb" && \
+    "https://pkg.cloudflareclient.com/pool/bookworm/main/c/cloudflare-warp/cloudflare-warp_2026.9.3927.0_$(dpkg --print-architecture).deb" && \
     dpkg-deb -x /tmp/warp.deb /tmp/warp && \
     mkdir -p /stage/rootfs/etc/dbus-1 && \
     cp /tmp/warp/bin/warp-cli /tmp/warp/bin/warp-svc /tmp/warp/bin/warp-diag /stage/ && \
