@@ -25,7 +25,7 @@
 
 ```bash
 # Download docker-compose.yml
-wget https://raw.githubusercontent.com/uxiaohan/vh-warp/main/docker-compose.yml
+wget https://raw.githubusercontent.com/mafei0018/vh-warp/main/docker-compose.yml
 # Start
 docker compose up -d
 ```
@@ -33,7 +33,7 @@ docker compose up -d
 ### 🔨 Build Locally
 
 ```bash
-git clone https://github.com/uxiaohan/vh-warp.git
+git clone https://github.com/mafei0018/vh-warp.git
 cd vh-warp
 docker compose -f docker-compose.build.yml build
 docker compose -f docker-compose.build.yml up -d
@@ -196,7 +196,7 @@ docker exec -it vh-warp vhwarp
 
 ```bash
 # 下载 docker-compose.yml
-wget https://raw.githubusercontent.com/uxiaohan/vh-warp/main/docker-compose.yml
+wget https://raw.githubusercontent.com/mafei0018/vh-warp/main/docker-compose.yml
 # 启动
 docker compose up -d
 ```
@@ -204,7 +204,7 @@ docker compose up -d
 ### 🔨 本地构建
 
 ```bash
-git clone https://github.com/uxiaohan/vh-warp.git
+git clone https://github.com/mafei0018/vh-warp.git
 cd vh-warp
 docker compose -f docker-compose.build.yml build
 docker compose -f docker-compose.build.yml up -d
