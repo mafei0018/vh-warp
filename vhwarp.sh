@@ -345,6 +345,74 @@ reset_config() {
     echo "✅ 配置已重置"
     finish_configuration
 }
+configure_warp_nat() {
+    echo ""
+    echo "🌐 正在配置 WARP 容器出口 NAT..."
+
+    if ! command -v ip >/dev/null 2>&1 || ! command -v nft >/dev/null 2>&1; then
+        echo "❌ 缺少 ip 或 nft 命令，请先安装 iproute2 和 nftables"
+        return 1
+    fi
+
+    if ! ip link show dev eth0 >/dev/null 2>&1; then
+        echo "❌ 找不到 eth0 网卡"
+        return 1
+    fi
+
+    # 自动获取 eth0 对应的 IPv4 子网路由
+    local network
+    network=$(ip -4 route show dev eth0 | awk '/proto kernel/ {print $1; exit}')
+
+    if [ -z "$network" ]; then
+        echo "❌ 无法获取 eth0 的 IPv4 子网路由"
+        return 1
+    fi
+
+    if ! ip link show dev CloudflareWARP >/dev/null 2>&1; then
+        echo "⚠️ 未检测到 CloudflareWARP 网卡，规则仍可创建，但需确认 WARP 隧道已建立"
+    fi
+
+    # 创建专用 NAT 表和 postrouting 链
+    if ! nft list table ip vh_warp_nat >/dev/null 2>&1; then
+        nft add table ip vh_warp_nat || {
+            echo "❌ 创建 nftables 表失败"
+            return 1
+        }
+    fi
+
+    if ! nft list chain ip vh_warp_nat postrouting >/dev/null 2>&1; then
+        nft 'add chain ip vh_warp_nat postrouting {
+            type nat hook postrouting priority srcnat;
+            policy accept;
+        }' || {
+            echo "❌ 创建 postrouting 链失败"
+            return 1
+        }
+    fi
+
+    # 该专用链只由本功能管理，先清空再添加，确保重复执行不会累积规则
+    nft flush chain ip vh_warp_nat postrouting || {
+        echo "❌ 清理旧 NAT 规则失败"
+        return 1
+    }
+
+    nft add rule ip vh_warp_nat postrouting \
+        ip saddr "$network" \
+        oifname "CloudflareWARP" \
+        masquerade || {
+            echo "❌ 添加 NAT 规则失败"
+            return 1
+        }
+
+    echo "✅ WARP 出口 NAT 规则已配置"
+    echo "   源网段: $network"
+    echo "   出口网卡: CloudflareWARP"
+    echo "   动作: masquerade"
+    echo ""
+    nft list chain ip vh_warp_nat postrouting
+    log "WARP NAT 规则已配置：$network -> CloudflareWARP masquerade"
+    return 0
+}
 
 pushdeer_menu() {
     local pushkey_file="/var/lib/cloudflare-warp/pushdeer.key"
@@ -493,6 +561,7 @@ menu_line "3)  WARP+ (License Key)  输入 License Key"
 menu_line "4)  查看当前状态"
 menu_line "5)  重置并清理配置"
 menu_line "6)  PushDeer 断线通知"
+menu_line "7)  配置 WARP 出口 NAT"
 menu_line "0)  退出"
     draw_line "=" "+" "+"
     echo ""
@@ -501,7 +570,7 @@ menu_line "0)  退出"
 main() {
     while true; do
         show_menu
-        read -p "  请选择 [0-6]: " choice
+        read -p "  请选择 [0-7]: " choice
 
         case $choice in
             1) configure_free ;;
@@ -510,6 +579,7 @@ main() {
             4) show_status ;;
             5) reset_config ;;
             6) pushdeer_menu ;;
+            7) configure_warp_nat ;;
             0)
                 echo "👋 再见！"
                 exit 0
