@@ -346,72 +346,180 @@ reset_config() {
     finish_configuration
 }
 configure_warp_nat() {
-    echo ""
-    echo "🌐 正在配置 WARP 容器出口 NAT..."
-
-    if ! command -v ip >/dev/null 2>&1 || ! command -v nft >/dev/null 2>&1; then
-        echo "❌ 缺少 ip 或 nft 命令，请先安装 iproute2 和 nftables"
+    # =====================================================
+    # 1. 检查依赖
+    # =====================================================
+    if ! command -v ip >/dev/null 2>&1 ||
+       ! command -v nft >/dev/null 2>&1 ||
+       ! command -v sysctl >/dev/null 2>&1; then
+        echo "❌ 缺少必要命令：ip、nft 或 sysctl"
+        echo "   请安装 iproute2、nftables 和 procps"
         return 1
     fi
 
+    echo ""
+    echo "🌐 正在配置 WARP 容器出口 NAT..."
+    echo ""
+
+    # =====================================================
+    # 2. 检查 eth0 网卡
+    # =====================================================
     if ! ip link show dev eth0 >/dev/null 2>&1; then
         echo "❌ 找不到 eth0 网卡"
         return 1
     fi
 
-    # 自动获取 eth0 对应的 IPv4 子网路由
+    # =====================================================
+    # 3. 自动获取 eth0 对应的 IPv4 子网
+    # =====================================================
     local network
-    network=$(ip -4 route show dev eth0 | awk '/proto kernel/ {print $1; exit}')
+    network=$(ip -4 route show dev eth0 |
+        awk '$0 ~ /proto kernel/ {print $1; exit}')
 
     if [ -z "$network" ]; then
         echo "❌ 无法获取 eth0 的 IPv4 子网路由"
         return 1
     fi
 
-    if ! ip link show dev CloudflareWARP >/dev/null 2>&1; then
-        echo "⚠️ 未检测到 CloudflareWARP 网卡，规则仍可创建，但需确认 WARP 隧道已建立"
+    # 验证获取的网段格式
+    if ! printf '%s\n' "$network" |
+        grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+/[0-9]+$'; then
+        echo "❌ 获取的 IPv4 子网格式异常：$network"
+        return 1
     fi
 
-    # 创建专用 NAT 表和 postrouting 链
-    if ! nft list table ip vh_warp_nat >/dev/null 2>&1; then
-        nft add table ip vh_warp_nat || {
-            echo "❌ 创建 nftables 表失败"
+    # =====================================================
+    # 4. 开启 IPv4 转发
+    # =====================================================
+    echo "🔧 正在检查 IPv4 转发..."
+
+    if [ ! -f /proc/sys/net/ipv4/ip_forward ]; then
+        echo "❌ 系统不支持 IPv4 转发"
+        return 1
+    fi
+
+    if [ "$(cat /proc/sys/net/ipv4/ip_forward)" != "1" ]; then
+        if ! sysctl -w net.ipv4.ip_forward=1 >/dev/null 2>&1; then
+            echo "❌ 开启 IPv4 转发失败"
             return 1
-        }
+        fi
     fi
 
+    if [ "$(cat /proc/sys/net/ipv4/ip_forward)" != "1" ]; then
+        echo "❌ IPv4 转发状态验证失败"
+        return 1
+    fi
+
+    echo "✅ IPv4 转发已开启"
+
+    # =====================================================
+    # 5. 检查 WARP 网卡
+    # =====================================================
+    local warp_iface="CloudflareWARP"
+
+    if ! ip link show dev "$warp_iface" >/dev/null 2>&1; then
+        echo "⚠️ 未检测到 $warp_iface 网卡"
+        echo "   NAT 规则仍将创建，请确认 WARP 隧道已经建立"
+    else
+        echo "✅ 检测到 WARP 网卡：$warp_iface"
+    fi
+
+    # =====================================================
+    # 6. 创建专用 NAT 表
+    # =====================================================
+    if ! nft list table ip vh_warp_nat >/dev/null 2>&1; then
+        if ! nft add table ip vh_warp_nat; then
+            echo "❌ 创建 nftables NAT 表失败"
+            return 1
+        fi
+    fi
+
+    # =====================================================
+    # 7. 创建 postrouting 链
+    # =====================================================
     if ! nft list chain ip vh_warp_nat postrouting >/dev/null 2>&1; then
-        nft 'add chain ip vh_warp_nat postrouting {
+        if ! nft 'add chain ip vh_warp_nat postrouting {
             type nat hook postrouting priority srcnat;
             policy accept;
-        }' || {
+        }'; then
             echo "❌ 创建 postrouting 链失败"
             return 1
-        }
+        fi
     fi
 
-    # 该专用链只由本功能管理，先清空再添加，确保重复执行不会累积规则
-    nft flush chain ip vh_warp_nat postrouting || {
+    # =====================================================
+    # 8. 清理旧 NAT 规则
+    # =====================================================
+    # 专用链仅由本功能管理
+    if ! nft flush chain ip vh_warp_nat postrouting; then
         echo "❌ 清理旧 NAT 规则失败"
         return 1
-    }
+    fi
 
-    nft add rule ip vh_warp_nat postrouting \
+    # =====================================================
+    # 9. 添加 WARP 出口 NAT 规则
+    # =====================================================
+    if ! nft add rule ip vh_warp_nat postrouting \
         ip saddr "$network" \
-        oifname "CloudflareWARP" \
-        masquerade || {
-            echo "❌ 添加 NAT 规则失败"
-            return 1
-        }
+        oifname "$warp_iface" \
+        masquerade; then
 
-    echo "✅ WARP 出口 NAT 规则已配置"
-    echo "   本机IP: $(ip -4 -o addr show dev eth0 | awk '{split($4,a,"/"); print a[1]}')"
-    echo "   源网段: $network"
-    echo "   出口网卡: CloudflareWARP"
-    echo "   动作: masquerade"
+        echo "❌ 添加 WARP NAT 规则失败"
+        return 1
+    fi
+
+    # =====================================================
+    # 10. 验证 NAT 规则
+    # =====================================================
+    local nat_rules
+
+    if ! nat_rules=$(nft list chain ip vh_warp_nat postrouting 2>/dev/null); then
+        echo "❌ NAT 规则验证失败"
+        return 1
+    fi
+
+    if ! printf '%s\n' "$nat_rules" |
+        grep -Fq "ip saddr $network" ||
+       ! printf '%s\n' "$nat_rules" |
+        grep -Fq "oifname \"$warp_iface\"" ||
+       ! printf '%s\n' "$nat_rules" |
+        grep -Fq "masquerade"; then
+
+        echo "❌ NAT 规则内容验证失败"
+        return 1
+    fi
+
+    # =====================================================
+    # 11. 显示配置结果
+    # =====================================================
+    local local_ip
+
+    local_ip=$(ip -4 -o addr show dev eth0 |
+        awk '{split($4,a,"/"); print a[1]; exit}')
+
     echo ""
+    echo "=========================================="
+    echo "       ✅ WARP NAT 配置成功"
+    echo "=========================================="
+    echo "本机网卡      : eth0"
+    echo "本机IPv4     : ${local_ip:-未知}"
+    echo "源网段        : $network"
+    echo "出口网卡      : $warp_iface"
+    echo "NAT 动作      : masquerade"
+    echo "IPv4 转发     : 已开启"
+    echo "=========================================="
+    echo ""
+
+    echo "📋 当前 nftables NAT 规则："
     nft list chain ip vh_warp_nat postrouting
-    log "WARP NAT 规则已配置：$network -> CloudflareWARP masquerade"
+
+    echo ""
+
+    # =====================================================
+    # 12. 写入日志
+    # =====================================================
+    log "WARP NAT 规则已配置：$network -> $warp_iface masquerade"
+
     return 0
 }
 
@@ -421,69 +529,167 @@ show_warp_nat_status() {
     echo "       🌐 WARP 出口 NAT 状态检测"
     echo "========================================"
 
-    # 获取容器 IP
-    local container_ip
-    container_ip=$(ip -4 -o addr show dev eth0 2>/dev/null |
-        awk '{split($4,a,"/"); print a[1]; exit}')
+    local errors=0
+    local container_ip=""
+    local network=""
+    local rules=""
+    local warp_iface="CloudflareWARP"
 
-    # 获取容器网段
-    local network
-    network=$(ip -4 route show dev eth0 2>/dev/null |
-        awk '/proto kernel/ {print $1; exit}')
+    # =====================================================
+    # 1. 检查必要命令
+    # =====================================================
+    for cmd in ip nft; do
+        if ! command -v "$cmd" >/dev/null 2>&1; then
+            echo "❌ 缺少命令: $cmd"
+            return 1
+        fi
+    done
 
-    echo "本机IP: ${container_ip:-未检测到}"
-    echo "源网段: ${network:-未检测到}"
-    echo "出口网卡: CloudflareWARP"
-    echo ""
+    # =====================================================
+    # 2. 获取 eth0 信息
+    # =====================================================
+    if ip link show dev eth0 >/dev/null 2>&1; then
+        container_ip=$(ip -4 -o addr show dev eth0 2>/dev/null |
+            awk '{split($4,a,"/"); print a[1]; exit}')
 
-    # 检测 WARP 网卡
-    if ip link show dev CloudflareWARP >/dev/null 2>&1; then
-        echo "✅ WARP 网卡: 存在"
-    else
-        echo "❌ WARP 网卡: 不存在"
+        network=$(ip -4 route show dev eth0 2>/dev/null |
+            awk '$0 ~ /proto kernel/ {print $1; exit}')
     fi
 
-    # 检测 nftables NAT 表
+    echo "本机IPv4: ${container_ip:-未检测到}"
+    echo "源网段: ${network:-未检测到}"
+    echo "出口网卡: $warp_iface"
+    echo ""
+
+    # =====================================================
+    # 3. 检查 eth0 网卡
+    # =====================================================
+    if ip link show dev eth0 >/dev/null 2>&1; then
+        if ip link show dev eth0 | grep -qE '<[^>]*UP([,>])'; then
+            echo "✅ eth0 网卡: 存在且已启用"
+        else
+            echo "⚠️ eth0 网卡: 存在但未启用"
+            errors=1
+        fi
+    else
+        echo "❌ eth0 网卡: 不存在"
+        errors=1
+    fi
+
+    # =====================================================
+    # 4. 检查 IPv4 转发
+    # =====================================================
+    if [ -r /proc/sys/net/ipv4/ip_forward ]; then
+        if [ "$(cat /proc/sys/net/ipv4/ip_forward)" = "1" ]; then
+            echo "✅ IPv4 转发: 已开启"
+        else
+            echo "❌ IPv4 转发: 未开启"
+            errors=1
+        fi
+    else
+        echo "❌ IPv4 转发: 无法读取状态"
+        errors=1
+    fi
+
+    # =====================================================
+    # 5. 检查 WARP 网卡
+    # =====================================================
+    if ip link show dev "$warp_iface" >/dev/null 2>&1; then
+        if ip link show dev "$warp_iface" |
+            grep -qE '<[^>]*UP([,>])'; then
+            echo "✅ WARP 网卡: 存在且已启用"
+        else
+            echo "⚠️ WARP 网卡: 存在但未启用"
+            errors=1
+        fi
+    else
+        echo "❌ WARP 网卡: 不存在"
+        errors=1
+    fi
+
+    # =====================================================
+    # 6. 检查 nftables NAT 表
+    # =====================================================
     if ! nft list table ip vh_warp_nat >/dev/null 2>&1; then
         echo "❌ NAT 表: 不存在"
+        echo "❌ postrouting 链: 未创建"
         echo "❌ NAT 规则: 未添加"
         echo "========================================"
         return 1
     fi
 
-    # 检测 postrouting 链
-    if ! nft list chain ip vh_warp_nat postrouting >/dev/null 2>&1; then
+    echo "✅ NAT 表: 已创建"
+
+    # =====================================================
+    # 7. 检查 postrouting 链
+    # =====================================================
+    if ! nft list chain ip vh_warp_nat postrouting \
+        >/dev/null 2>&1; then
         echo "❌ postrouting 链: 不存在"
         echo "❌ NAT 规则: 未添加"
         echo "========================================"
         return 1
     fi
 
-    local rules
-    rules=$(nft list chain ip vh_warp_nat postrouting 2>/dev/null)
+    echo "✅ postrouting 链: 已创建"
 
-    # 检测指定源网段和 WARP 出口规则
-    if [ -n "$network" ] &&
-       echo "$rules" | grep -Fq \
-       "ip saddr $network oifname \"CloudflareWARP\" masquerade"; then
+    # =====================================================
+    # 8. 获取 NAT 规则
+    # =====================================================
+    rules=$(nft -a list chain ip vh_warp_nat postrouting 2>/dev/null)
 
-        echo "✅ NAT 表: 已创建"
-        echo "✅ postrouting 链: 已创建"
-        echo "✅ NAT 规则: 已添加"
-        echo ""
-        echo "当前 NAT 规则:"
-        echo "$rules" | grep -F "ip saddr $network"
-
-    else
-        echo "✅ NAT 表: 已创建"
-        echo "✅ postrouting 链: 已创建"
-        echo "❌ NAT 规则: 未添加或配置不匹配"
+    if [ -z "$rules" ]; then
+        echo "❌ NAT 规则: 无法读取或链为空"
+        echo "========================================"
+        return 1
     fi
 
+    # =====================================================
+    # 9. 检查 NAT 规则
+    # =====================================================
+    local nat_rule_found=0
+
+    if [ -n "$network" ]; then
+        if printf '%s\n' "$rules" |
+            grep -E 'ip saddr [^ ]+ .*oifname "CloudflareWARP".*masquerade' |
+            grep -Fq "ip saddr $network "; then
+
+            nat_rule_found=1
+        fi
+    fi
+
+    if [ "$nat_rule_found" -eq 1 ]; then
+        echo "✅ NAT 规则: 已配置"
+    else
+        echo "❌ NAT 规则: 未添加或配置不匹配"
+        errors=1
+    fi
+
+    # =====================================================
+    # 10. 显示 NAT 规则
+    # =====================================================
     echo ""
+    echo "📋 当前 NAT 规则:"
+    echo "$rules"
+    echo ""
+
+    # =====================================================
+    # 11. 最终检测结果
+    # =====================================================
+    echo "========================================"
+
+    if [ "$errors" -eq 0 ]; then
+        echo "       ✅ WARP NAT 状态正常"
+    else
+        echo "       ⚠️ WARP NAT 存在异常"
+    fi
+
     echo "========================================"
     echo ""
+
+    return "$errors"
 }
+
 
 pushdeer_menu() {
     local pushkey_file="/var/lib/cloudflare-warp/pushdeer.key"
