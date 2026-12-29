@@ -814,7 +814,15 @@ str_visual_width() {
 show_menu() {
     show_banner
     local box_w=56
-
+    str_visual_width() {
+        printf '%s' "$1" | od -An -v -t u1 | awk '{
+            for (i = 1; i <= NF; i++) {
+               b = $i + 0
+               if (b < 128) n += 1
+               else if (b >= 192) n += 2
+             }
+         } END { print n }'
+   }
     menu_line() {
         local text="$1"
         local w pad
