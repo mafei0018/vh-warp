@@ -405,6 +405,7 @@ configure_warp_nat() {
         }
 
     echo "✅ WARP 出口 NAT 规则已配置"
+    echo "   本机IP: $(ip -4 -o addr show dev eth0 | awk '{split($4,a,"/"); print a[1]}')"
     echo "   源网段: $network"
     echo "   出口网卡: CloudflareWARP"
     echo "   动作: masquerade"
