@@ -415,6 +415,76 @@ configure_warp_nat() {
     return 0
 }
 
+show_warp_nat_status() {
+    echo ""
+    echo "========================================"
+    echo "       🌐 WARP 出口 NAT 状态检测"
+    echo "========================================"
+
+    # 获取容器 IP
+    local container_ip
+    container_ip=$(ip -4 -o addr show dev eth0 2>/dev/null |
+        awk '{split($4,a,"/"); print a[1]; exit}')
+
+    # 获取容器网段
+    local network
+    network=$(ip -4 route show dev eth0 2>/dev/null |
+        awk '/proto kernel/ {print $1; exit}')
+
+    echo "本机IP: ${container_ip:-未检测到}"
+    echo "源网段: ${network:-未检测到}"
+    echo "出口网卡: CloudflareWARP"
+    echo ""
+
+    # 检测 WARP 网卡
+    if ip link show dev CloudflareWARP >/dev/null 2>&1; then
+        echo "✅ WARP 网卡: 存在"
+    else
+        echo "❌ WARP 网卡: 不存在"
+    fi
+
+    # 检测 nftables NAT 表
+    if ! nft list table ip vh_warp_nat >/dev/null 2>&1; then
+        echo "❌ NAT 表: 不存在"
+        echo "❌ NAT 规则: 未添加"
+        echo "========================================"
+        return 1
+    fi
+
+    # 检测 postrouting 链
+    if ! nft list chain ip vh_warp_nat postrouting >/dev/null 2>&1; then
+        echo "❌ postrouting 链: 不存在"
+        echo "❌ NAT 规则: 未添加"
+        echo "========================================"
+        return 1
+    fi
+
+    local rules
+    rules=$(nft list chain ip vh_warp_nat postrouting 2>/dev/null)
+
+    # 检测指定源网段和 WARP 出口规则
+    if [ -n "$network" ] &&
+       echo "$rules" | grep -Fq \
+       "ip saddr $network oifname \"CloudflareWARP\" masquerade"; then
+
+        echo "✅ NAT 表: 已创建"
+        echo "✅ postrouting 链: 已创建"
+        echo "✅ NAT 规则: 已添加"
+        echo ""
+        echo "当前 NAT 规则:"
+        echo "$rules" | grep -F "ip saddr $network"
+
+    else
+        echo "✅ NAT 表: 已创建"
+        echo "✅ postrouting 链: 已创建"
+        echo "❌ NAT 规则: 未添加或配置不匹配"
+    fi
+
+    echo ""
+    echo "========================================"
+    echo ""
+}
+
 pushdeer_menu() {
     local pushkey_file="/var/lib/cloudflare-warp/pushdeer.key"
 
@@ -563,6 +633,7 @@ menu_line "4)  查看当前状态"
 menu_line "5)  重置并清理配置"
 menu_line "6)  PushDeer 断线通知"
 menu_line "7)  配置 WARP 出口 NAT"
+menu_line "8)  检查 WARP 出口 NAT 状态"
 menu_line "0)  退出"
     draw_line "=" "+" "+"
     echo ""
@@ -571,7 +642,7 @@ menu_line "0)  退出"
 main() {
     while true; do
         show_menu
-        read -p "  请选择 [0-7]: " choice
+        read -p "  请选择 [0-8]: " choice
 
         case $choice in
             1) configure_free ;;
@@ -581,6 +652,7 @@ main() {
             5) reset_config ;;
             6) pushdeer_menu ;;
             7) configure_warp_nat ;;
+            8) show_warp_nat_status ;;
             0)
                 echo "👋 再见！"
                 exit 0
