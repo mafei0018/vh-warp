@@ -792,6 +792,7 @@ show_banner() {
     echo "  ─────────────────────────────────────────────────────────"
     echo "    ☁️  Cloudflare WARP 隐私保护 · 网络加速"
     echo "    📂 github.com/uxiaohan/vh-warp    🕐 $current_time"
+    echo "    📂 github.com/mafei0018/vh-warp   修改"
     echo "  ─────────────────────────────────────────────────────────"
     echo ""
     echo "  👋 欢迎使用 vh-warp！隐私保护 + 网络加速一步到位"
@@ -809,32 +810,33 @@ str_visual_width() {
 
 show_menu() {
     show_banner
-    local box_w=48
+    local box_w=60
 
     menu_line() {
         local text="$1"
-        local w
+        local w pad
         w=$(str_visual_width "$text")
-        local pad=$((box_w - 4 - w))
+        pad=$((box_w - 7 - w))          # 左 "  |  "=5，右 " |"=2，共 7
+        [ "$pad" -lt 0 ] && pad=0       # 防负值
         local spaces
         spaces=$(printf '%*s' "$pad" '')
-        echo "  |  ${text}${spaces} |"
+        printf '  |  %s%s |\n' "$text" "$spaces"
     }
 
     draw_line() {
         local c="$1" l="$2" r="$3"
-        local n=$((box_w - 3))
+        local n=$((box_w - 4))          # 左 "  "=2 + l=1 + r=1，填充 box_w-4
         local line
         line=$(printf '%*s' "$n" '' | tr ' ' "$c")
-        echo "  ${l}${line}${r}"
+        printf '  %s%s%s\n' "$l" "$line" "$r"
     }
 
     draw_line "=" "+" "+"
 menu_line "vh-warp 配置工具"
 draw_line "=" "+" "+"
-menu_line "1)  WARP 免费版       MASQUE 协议，无需账号"
+menu_line "1)  WARP 免费版  MASQUE 协议，无需账号"
 menu_line "2)  Teams / Zero Trust  输入 Token URL"
-menu_line "3)  WARP+ (License Key)  输入 License Key"
+menu_line "3)  WARP+(License Key) 输入 License Key"
 menu_line "4)  查看当前状态"
 menu_line "5)  重置并清理配置"
 menu_line "6)  PushDeer 断线通知"
