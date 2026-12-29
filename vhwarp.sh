@@ -799,21 +799,18 @@ show_banner() {
     echo "     基于 Cloudflare WARP，支持 Free / Plus / Teams"
     echo ""
 }
-
-str_visual_width() {
-    printf '%s' "$1" | od -An -tu1 | awk '{
-        for (i = 1; i <= NF; i++) {
-            b = $i
-            if (b < 0x80) n += 1
-            else if (b >= 0xC0) n += 2
-        }
-        print n
-    }'
-}
-
 show_menu() {
     show_banner
     local box_w=56
+    str_visual_width() {
+        printf '%s' "$1" | od -An -v -t u1 | awk '{
+            for (i = 1; i <= NF; i++) {
+               b = $i + 0
+               if (b < 128) n += 1
+               else if (b >= 192) n += 2
+            }
+        } END { print n }'
+   }
     str_visual_width() {
         printf '%s' "$1" | od -An -v -t u1 | awk '{
             for (i = 1; i <= NF; i++) {
