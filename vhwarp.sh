@@ -801,16 +801,19 @@ show_banner() {
 }
 
 str_visual_width() {
-    local str="$1"
-    local chars=${#str}
-    local bytes
-    bytes=$(echo -n "$str" | wc -c)
-    echo $(((chars + bytes) / 2))
+    printf '%s' "$1" | od -An -tu1 | awk '{
+        for (i = 1; i <= NF; i++) {
+            b = $i
+            if (b < 0x80) n += 1
+            else if (b >= 0xC0) n += 2
+        }
+        print n
+    }'
 }
 
 show_menu() {
     show_banner
-    local box_w=60
+    local box_w=56
 
     menu_line() {
         local text="$1"
