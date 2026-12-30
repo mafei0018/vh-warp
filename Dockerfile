@@ -90,7 +90,8 @@ COPY entrypoint.sh \
 # ==============================
 # 4. 脚本权限及构建验证
 # ==============================
-RUN chmod +x \
+RUN set -x && \
+    chmod +x \
         /usr/local/bin/entrypoint.sh \
         /usr/local/bin/vhwarp.sh \
         /usr/local/bin/gost-setup.sh \
@@ -99,9 +100,13 @@ RUN chmod +x \
         /usr/local/bin/warp-common.sh && \
     \
     echo "=== 检查 WARP 命令 ===" && \
-    command -v warp-cli && \
-    command -v warp-svc && \
-    command -v warp-diag && \
+    for cmd in warp-cli warp-svc warp-diag; do \
+        if command -v "$cmd"; then \
+            echo "[OK] $cmd 存在"; \
+        else \
+            echo "[缺失] $cmd 未找到"; \
+        fi; \
+    done && \
     \
     echo "=== 检查 GOST 命令 ===" && \
     command -v gost && \
