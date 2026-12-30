@@ -71,11 +71,7 @@ RUN apt-get update && \
     \
     # 创建日志目录
     mkdir -p /var/log/warp-gost && \
-    \
-    # 删除仅用于构建的工具
-     # 删除 GnuPG，但不自动删除其他依赖
-     apt-get purge -y gnupg && \
-
+    \  
     # 清理 APT 缓存
     apt-get clean && \
     # 清理 APT 缓存和索引
