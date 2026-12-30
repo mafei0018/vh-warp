@@ -49,7 +49,7 @@ RUN apt-get update && \
    dpkg -L cloudflare-mesh && \
    echo "=== WARP 命令路径 ===" && \
    command -v warp-cli && \
-   command -v warp-svc
+   command -v warp-svc\
     \
     # 设置时区
     ln -sf /usr/share/zoneinfo/Asia/Shanghai /etc/localtime && \
