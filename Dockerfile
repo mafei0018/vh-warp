@@ -46,10 +46,10 @@ RUN apt-get update && \
     echo "=== WARP 包版本 ===" && \
     dpkg-query -W -f='${Version}\n' cloudflare-mesh && \
     echo "=== WARP 安装文件 ===" && \
-   dpkg -L cloudflare-mesh && \
-   echo "=== WARP 命令路径 ===" && \
-   command -v warp-cli && \
-   command -v warp-svc\
+    dpkg -L cloudflare-mesh && \
+    echo "=== WARP 命令路径 ===" && \
+    command -v warp-cli && \
+    command -v warp-svc &&\
     \
     # 设置时区
     ln -sf /usr/share/zoneinfo/Asia/Shanghai /etc/localtime && \
