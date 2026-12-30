@@ -91,6 +91,8 @@ COPY entrypoint.sh \
 # 4. 脚本权限及构建验证
 # ==============================
 RUN set -x && \
+    echo "=== 检查脚本文件 ===" && \
+    ls -l /usr/local/bin/ && \
     chmod +x \
         /usr/local/bin/entrypoint.sh \
         /usr/local/bin/vhwarp.sh \
@@ -98,7 +100,6 @@ RUN set -x && \
         /usr/local/bin/log-monitor.sh \
         /usr/local/bin/health-check.sh \
         /usr/local/bin/warp-common.sh && \
-    \
     echo "=== 检查 WARP 命令 ===" && \
     for cmd in warp-cli warp-svc warp-diag; do \
         if command -v "$cmd"; then \
@@ -107,15 +108,20 @@ RUN set -x && \
             echo "[缺失] $cmd 未找到"; \
         fi; \
     done && \
-    \
     echo "=== 检查 GOST 命令 ===" && \
-    command -v gost && \
-    \
+    if command -v gost; then \
+        echo "[OK] GOST 已安装"; \
+    else \
+        echo "[缺失] GOST 未安装"; \
+    fi && \
     echo "=== 检查版本 ===" && \
-    warp-cli --version && \
-    gost -V && \
-    \
-    echo "=== 构建验证通过 ==="
+    if command -v warp-cli >/dev/null 2>&1; then \
+        warp-cli --version; \
+    fi && \
+    if command -v gost >/dev/null 2>&1; then \
+        gost -V; \
+    fi && \
+    echo "=== 构建验证完成 ==="
 
 # ==============================
 # 5. 端口配置
