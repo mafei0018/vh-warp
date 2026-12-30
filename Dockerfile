@@ -2,36 +2,21 @@ FROM debian:bookworm-slim AS builder
 
 ENV DEBIAN_FRONTEND=noninteractive
 ENV GOST_VERSION=3.2.6
+ARG GITHUB_PROXY="" 
 
-RUN apt update && apt install -y --no-install-recommends curl ca-certificates && \
-    curl -fsSLo /tmp/warp.deb \
-    "https://pkg.cloudflareclient.com/pool/bookworm/main/c/cloudflare-warp/cloudflare-warp_2026.9.3927.0_$(dpkg --print-architecture).deb" && \
-    dpkg-deb -x /tmp/warp.deb /tmp/warp && \
-    mkdir -p /stage/rootfs/etc/dbus-1 && \
-    cp /tmp/warp/bin/warp-cli /tmp/warp/bin/warp-svc /tmp/warp/bin/warp-diag /stage/ && \
-    cp -a /tmp/warp/etc/dbus-1/. /stage/rootfs/etc/dbus-1/ 2>/dev/null || true && \
-    rm -rf /tmp/warp.deb /tmp/warp
-
-FROM debian:bookworm-slim
-
-ARG GITHUB_PROXY=""
-ENV DEBIAN_FRONTEND=noninteractive
-ENV GOST_VERSION=3.2.6
-
-RUN apt update && apt install -y --no-install-recommends \
-    curl ca-certificates procps iproute2 nftables dbus tzdata \
-    libcap2-bin libnss3-tools libpcap0.8 \
-    libtss2-esys-3.0.2-0 libtss2-tctildr0 \
-    && apt clean && rm -rf /var/lib/apt/lists/*
-
+RUN apt-get update && apt-get install -y --no-install-recommends \
+      curl gnupg ca-certificates iproute2 \
+    && curl -fsSL https://pkg.cloudflareclient.com/pubkey.gpg | gpg --yes --dearmor -o /usr/share/keyrings/cloudflare-warp-archive-keyring.gpg \
+    && echo "deb [signed-by=/usr/share/keyrings/cloudflare-warp-archive-keyring.gpg] https://pkg.cloudflareclient.com/ bookworm main" > /etc/apt/sources.list.d/cloudflare-client.list \
+    && apt-get update && apt-get install -y --no-install-recommends cloudflare-mesh \
+    && apt-get purge -y curl && apt-get autoremove -y \
+    && apt-get clean && rm -rf /var/lib/apt/lists/*  
+    
 RUN ln -sf /usr/share/zoneinfo/Asia/Shanghai /etc/localtime && \
     echo "Asia/Shanghai" > /etc/timezone
 
-COPY --from=builder /stage/warp-cli /stage/warp-svc /stage/warp-diag /usr/bin/
-COPY --from=builder /stage/rootfs/ /
-
 RUN ldconfig && \
-    setcap cap_setuid,cap_setgid,cap_net_raw,cap_dac_read_search,cap_net_admin,cap_net_bind_service,cap_sys_ptrace+ei /usr/bin/warp-svc && \
+    setcap cap_setuid,cap_setgid,cap_net_raw,cap_dac_read_search,cap_net_admin,cap_net_bind_service,cap_sys_ptrace+ei  \
     ARCH=$(dpkg --print-architecture) && \
     curl -fsSL -o /tmp/gost.tar.gz \
     "${GITHUB_PROXY}https://github.com/go-gost/gost/releases/download/v${GOST_VERSION}/gost_${GOST_VERSION}_linux_${ARCH}.tar.gz" && \
