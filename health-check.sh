@@ -13,8 +13,8 @@ WARP_REGISTRATION_TIMEOUT="${WARP_REGISTRATION_TIMEOUT:-60}"
 WARP_CONNECT_TIMEOUT="${WARP_CONNECT_TIMEOUT:-180}"
 # 内存回收阈值（KB）。warp-svc / gost 运行久了不会归还内存，
 # 超过阈值即主动重启进程回收，避免最终 OOM。
-WARP_SVC_RSS_MAX_KB="${WARP_SVC_RSS_MAX_KB:-196608}"
-GOST_RSS_MAX_KB="${GOST_RSS_MAX_KB:-196608}"
+WARP_SVC_RSS_MAX_KB="${WARP_SVC_RSS_MAX_KB:-131072}"
+GOST_RSS_MAX_KB="${GOST_RSS_MAX_KB:-131072}"
 
 source /usr/local/bin/warp-common.sh
 mkdir -p /var/log/warp-gost
