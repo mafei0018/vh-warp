@@ -72,8 +72,6 @@ RUN apt-get update && \
     # 创建日志目录
     mkdir -p /var/log/warp-gost && \
     \  
-    # 清理 APT 缓存
-    apt-get clean && \
     # 清理 APT 缓存和索引
     apt-get clean && \
     rm -rf /var/lib/apt/lists/* \
