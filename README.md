@@ -57,22 +57,30 @@ docker exec -it vh-warp vhwarp
    ╚████╔╝ ██║  ██║       ╚███╔███╔╝██║  ██║██║  ██║██║
     ╚═══╝  ╚═╝  ╚═╝        ╚══╝╚══╝ ╚═╝  ╚═╝╚═╝  ╚═╝╚═╝
   ─────────────────────────────────────────────────────────
-    ☁️  Cloudflare WARP Privacy · Network Acceleration
+    ☁️  Cloudflare WARP 隐私保护 · 网络加速
+    📂 github.com/uxiaohan/vh-warp    🕐 2026-12-31 08:27:14
+    📂 github.com/mafei0018/vh-warp   修改
   ─────────────────────────────────────────────────────────
 
-  +==============================================+
-  |           vh-warp Config Tool               |
-  +==============================================+
-  |  1)  WARP Free          MASQUE, no account   |
-  |  2)  Teams / Zero Trust  Enter Token URL     |
-  |  3)  WARP+ (License Key) Enter License Key   |
-  |  4)  View Status                             |
-  |  5)  Reset & Clean                           |
-  |  6)  PushDeer Notification                   |
-  |  0)  Exit                                    |
-  +==============================================+
+  👋 欢迎使用 vh-warp！隐私保护 + 网络加速一步到位
+     基于 Cloudflare WARP，支持 Free / Plus / Teams
 
-  Select [0-6]:
+  +====================================================+
+  |  vh-warp 配置工具                                  |
+  +====================================================+
+  |  1)  WARP 免费版  MASQUE 协议，无需账号            |
+  |  2)  Teams / Zero Trust  输入 Token URL            |
+  |  3)  WARP+(License Key) 输入 License Key           |
+  |  4)  查看当前状态                                  |
+  |  5)  重置并清理配置                                |
+  |  6)  PushDeer 断线通知                             |
+  |  7)  配置 WARP 出口 NAT                            |
+  |  8)  检查 WARP 出口 NAT 状态                       |
+  |  0)  退出                                          |
+  +====================================================+
+
+  请选择 [0-8]: 
+
 ```
 
 ![proxy](proxy.png)
@@ -229,21 +237,29 @@ docker exec -it vh-warp vhwarp
     ╚═══╝  ╚═╝  ╚═╝        ╚══╝╚══╝ ╚═╝  ╚═╝╚═╝  ╚═╝╚═╝
   ─────────────────────────────────────────────────────────
     ☁️  Cloudflare WARP 隐私保护 · 网络加速
+    📂 github.com/uxiaohan/vh-warp    🕐 2026-12-31 08:27:14
+    📂 github.com/mafei0018/vh-warp   修改
   ─────────────────────────────────────────────────────────
 
-  +==============================================+
-  |              vh-warp 配置工具                |
-  +==============================================+
-  |  1)  WARP 免费版       MASQUE 协议，无需账号  |
-  |  2)  Teams / Zero Trust  输入 Token URL       |
-  |  3)  WARP+ (License Key)  输入 License Key    |
-  |  4)  查看当前状态                             |
-  |  5)  重置并清理配置                           |
-  |  6)  PushDeer 断线通知                        |
-  |  0)  退出                                    |
-  +==============================================+
+  👋 欢迎使用 vh-warp！隐私保护 + 网络加速一步到位
+     基于 Cloudflare WARP，支持 Free / Plus / Teams
 
-  请选择 [0-6]:
+  +====================================================+
+  |  vh-warp 配置工具                                  |
+  +====================================================+
+  |  1)  WARP 免费版  MASQUE 协议，无需账号            |
+  |  2)  Teams / Zero Trust  输入 Token URL            |
+  |  3)  WARP+(License Key) 输入 License Key           |
+  |  4)  查看当前状态                                  |
+  |  5)  重置并清理配置                                |
+  |  6)  PushDeer 断线通知                             |
+  |  7)  配置 WARP 出口 NAT                            |
+  |  8)  检查 WARP 出口 NAT 状态                       |
+  |  0)  退出                                          |
+  +====================================================+
+
+  请选择 [0-8]: 
+
 ```
 
 ![proxy](proxy.png)
